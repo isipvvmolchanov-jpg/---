@@ -1,0 +1,91 @@
+namespace TaxiSavedPlaces;
+
+public sealed class SavedPlaceService
+{
+    public bool IsFreeWaitingExpired(int waitingSeconds, int freeLimitSeconds)
+    {
+        if (waitingSeconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(waitingSeconds), "Ожидание не может быть отрицательным.");
+        if (freeLimitSeconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(freeLimitSeconds), "Лимит ожидания должен быть больше нуля.");
+
+        return waitingSeconds >= freeLimitSeconds;
+    }
+
+    public int CalculateRequiredCars(int passengers, int seatsPerCar)
+    {
+        if (passengers < 0)
+            throw new ArgumentOutOfRangeException(nameof(passengers), "Число пассажиров не может быть отрицательным.");
+        if (seatsPerCar <= 0)
+            throw new ArgumentOutOfRangeException(nameof(seatsPerCar), "Число мест должно быть больше нуля.");
+
+        if (passengers == 0)
+            return 0;
+
+        return (passengers + seatsPerCar - 1) / seatsPerCar;
+    }
+
+    public (int Count, int TotalCharacters) GetShortLabelsSummary(string[] labels, int maxLength)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        if (maxLength <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxLength), "Максимальная длина должна быть больше нуля.");
+
+        int count = 0;
+        int totalCharacters = 0;
+
+        foreach (var raw in labels)
+        {
+            if (raw is null)
+                throw new ArgumentException("Метка не может быть null.", nameof(labels));
+
+            var trimmed = raw.Trim();
+            if (trimmed.Length == 0)
+                throw new ArgumentException("Метка не может быть пустой после обрезки пробелов.", nameof(labels));
+
+            if (trimmed.Length <= maxLength)
+            {
+                count++;
+                totalCharacters += trimmed.Length;
+            }
+        }
+
+        return (count, totalCharacters);
+    }
+
+    public string[] NormalizeNames(string[] keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>(keys.Length);
+
+        foreach (var raw in keys)
+        {
+            if (raw is null)
+                throw new ArgumentException("Метка не может быть null.", nameof(keys));
+
+            var trimmed = raw.Trim();
+            if (trimmed.Length == 0)
+                throw new ArgumentException("Метка не может быть пустой после обрезки пробелов.", nameof(keys));
+
+            if (seen.Add(trimmed))
+                result.Add(trimmed);
+        }
+
+        return result.ToArray();
+    }
+
+    public string[] FindByPrefix(string[] keys, string? prefix)
+    {
+        var unique = NormalizeNames(keys);
+        var cleanPrefix = (prefix ?? string.Empty).Trim();
+
+        if (cleanPrefix.Length == 0)
+            return unique;
+
+        return unique
+            .Where(item => item.StartsWith(cleanPrefix, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+    }
+}
